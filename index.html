@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kigsaw Pro</title>
+    <style>
+        :root {
+            --primary-gold: #d4af37;
+            --bg-dark: #1a1a1a;
+        }
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            background-color: var(--bg-dark);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        /* --- SETUP INTERFACE --- */
+        #setup-screen {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            background: rgba(255,255,255,0.05);
+            padding: 30px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+            margin-top: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .logo-img {
+            max-width: 100%;
+            height: auto;
+            margin-bottom: 10px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            text-align: left;
+            gap: 8px;
+        }
+
+        label { font-weight: bold; font-size: 0.9rem; color: #aaa; }
+
+        select, input[type="file"] {
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background: #222;
+            color: white;
+            cursor: pointer;
+        }
+
+        #btn-generate {
+            background: var(--primary-gold);
+            color: black;
+            border: none;
+            padding: 15px;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1.1rem;
+            margin-top: 10px;
+            transition: transform 0.2s;
+        }
+
+        #btn-generate:hover { transform: scale(1.02); }
+
+        /* --- GAME INTERFACE --- */
+        #game-screen { display: none; text-align: center; width: 100%; position: relative; }
+
+        #ui-box {
+            background: rgba(255,255,255,0.05);
+            padding: 15px 25px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        #timer-container { text-align: left; }
+        #timer { font-family: monospace; font-size: 1.5rem; color: var(--primary-gold); }
+        
+        #preview-img {
+            width: 60px;
+            height: 60px;
+            border-radius: 8px;
+            border: 2px solid #555;
+            object-fit: cover;
+            background: #333;
+        }
+
+        #puzzle-container {
+            position: relative;
+            background-color: rgba(255,255,255,0.03);
+            border: 2px solid #333;
+            margin: 40px auto;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><text x='50%' y='50%' font-size='24' fill='white' opacity='0.05' font-family='Arial' text-anchor='middle' dominant-baseline='middle' transform='rotate(-30, 50, 50)'>by Krit</text></svg>");
+            background-repeat: repeat;
+        }
+
+        /* --- OVERLAY & MESSAGING --- */
+        #game-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s;
+        }
+
+        #start-prompt-btn {
+            background: var(--primary-gold);
+            color: black;
+            border: none;
+            padding: 20px 40px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.4);
+        }
+
+        #countdown-text {
+            font-size: 5rem;
+            font-weight: 900;
+            color: white;
+            display: none;
+            text-shadow: 0 0 20px var(--primary-gold);
+        }
+
+        .piece {
+            position: absolute;
+            cursor: grab;
+            touch-action: none;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.5);
+            z-index: 10;
+            background-repeat: no-repeat;
+        }
+
+        .piece.snapped {
+            cursor: default;
+            box-shadow: none;
+            z-index: 1;
+            border: 0.5px solid rgba(255,255,255,0.1);
+        }
+
+        .nav-buttons {
+            margin-top: 150px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .btn-nav {
+            padding: 10px 20px;
+            border-radius: 30px;
+            border: 1px solid #666;
+            background: #333;
+            color: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .btn-nav:hover { background: #444; }
+    </style>
+</head>
+<body>
+
+    <div id="setup-screen">
+        <img src="Kigsawpro.webp" alt="Kigsaw Pro" class="logo-img">
+        
+        <div class="input-group">
+            <label>1. UPLOAD IMAGE</label>
+            <input type="file" id="image-input" accept="image/*">
+        </div>
+
+        <div class="input-group">
+            <label>2. DIFFICULTY</label>
+            <select id="difficulty-select">
+                <option value="3,4" selected>Easy (3x4)</option>
+                <option value="6,8">Normal (6x8)</option>
+                <option value="9,12">Hard (9x12)</option>
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label>3. ORIENTATION</label>
+            <select id="orientation-select">
+                <option value="portrait">Portrait (Tall)</option>
+                <option value="landscape">Landscape (Wide)</option>
+            </select>
+        </div>
+
+        <button id="btn-generate">Generate Puzzle</button>
+    </div>
+
+    <div id="game-screen">
+        <div id="game-overlay">
+            <button id="start-prompt-btn">Click to Start Game</button>
+            <div id="countdown-text">READY</div>
+        </div>
+
+        <div id="ui-box">
+            <img id="preview-img" src="" alt="Goal">
+            <div id="timer-container">
+                <div id="timer">0.0s</div>
+                <div id="status" style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px;">Wait for Start</div>
+            </div>
+        </div>
+        
+        <div id="puzzle-container"></div>
+
+        <div class="nav-buttons">
+            <button class="btn-nav" onclick="goBack()">🔙 Back to Setup</button>
+            <button id="btn-again" class="btn-nav" style="display:none; background:var(--primary-gold); color:black; border:none;" onclick="initPuzzle()">Reset Pieces</button>
+        </div>
+    </div>
+
+    <script>
+        const setupScreen = document.getElementById('setup-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const overlay = document.getElementById('game-overlay');
+        const startPromptBtn = document.getElementById('start-prompt-btn');
+        const countdownText = document.getElementById('countdown-text');
+        const container = document.getElementById('puzzle-container');
+        const imageInput = document.getElementById('image-input');
+        const diffSelect = document.getElementById('difficulty-select');
+        const orientSelect = document.getElementById('orientation-select');
+        const generateBtn = document.getElementById('btn-generate');
+        const timerText = document.getElementById('timer');
+        const statusText = document.getElementById('status');
+        const previewImg = document.getElementById('preview-img');
+        
+        let pieces = [];
+        let timerInterval;
+        let imageUrl = '';
+        let cols, rows;
+        let gameActive = false;
+        const SNAP_THRESHOLD = 20;
+
+        generateBtn.onclick = () => {
+            if (!imageInput.files[0]) {
+                alert("Please select an image first!");
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imageUrl = e.target.result;
+                previewImg.src = imageUrl;
+                let [dim1, dim2] = diffSelect.value.split(',').map(Number);
+                if (orientSelect.value === "landscape") {
+                    cols = dim2; rows = dim1;
+                } else {
+                    cols = dim1; rows = dim2;
+                }
+                setupScreen.style.display = 'none';
+                gameScreen.style.display = 'block';
+                initPuzzle();
+            };
+            reader.readAsDataURL(imageInput.files[0]);
+        };
+
+        function initPuzzle() {
+            container.innerHTML = '';
+            pieces = [];
+            gameActive = false;
+            clearInterval(timerInterval);
+            timerText.innerText = "0.0s";
+            statusText.innerText = "Get Ready...";
+            overlay.style.display = 'flex';
+            overlay.style.opacity = '1';
+            startPromptBtn.style.display = 'block';
+            countdownText.style.display = 'none';
+            document.getElementById('btn-again').style.display = 'none';
+            
+            const availableW = window.innerWidth * 0.85;
+            const availableH = window.innerHeight * 0.5;
+            const pSize = Math.min(availableW / cols, availableH / rows, 100);
+            const boardWidth = cols * pSize;
+            const boardHeight = rows * pSize;
+            
+            container.style.width = `${boardWidth}px`;
+            container.style.height = `${boardHeight}px`;
+
+            for (let i = 0; i < cols * rows; i++) {
+                const piece = document.createElement('div');
+                piece.classList.add('piece');
+                const c = i % cols;
+                const r = Math.floor(i / cols);
+                const targetX = c * pSize;
+                const targetY = r * pSize;
+
+                piece.style.width = `${pSize}px`;
+                piece.style.height = `${pSize}px`;
+                piece.style.backgroundImage = `url(${imageUrl})`;
+                piece.style.backgroundSize = `${boardWidth}px ${boardHeight}px`;
+                piece.style.backgroundPosition = `-${targetX}px -${targetY}px`;
+                
+                const spreadZone = 120;
+                const side = Math.floor(Math.random() * 3);
+                let startX, startY;
+                if (side === 0) {
+                    startX = -spreadZone + Math.random() * (spreadZone - 20);
+                    startY = Math.random() * (boardHeight + spreadZone);
+                } else if (side === 1) {
+                    startX = boardWidth + Math.random() * (spreadZone - 20);
+                    startY = Math.random() * (boardHeight + spreadZone);
+                } else {
+                    startX = Math.random() * boardWidth;
+                    startY = boardHeight + Math.random() * spreadZone;
+                }
+                
+                piece.style.left = `${startX}px`;
+                piece.style.top = `${startY}px`;
+
+                const pieceObj = { el: piece, targetX, targetY, isSnapped: false };
+                addDragListeners(pieceObj);
+                container.appendChild(piece);
+                pieces.push(pieceObj);
+            }
+        }
+
+        startPromptBtn.onclick = () => {
+            startPromptBtn.style.display = 'none';
+            countdownText.style.display = 'block';
+            countdownText.innerText = "READY";
+            
+            setTimeout(() => {
+                countdownText.innerText = "START!";
+                setTimeout(() => {
+                    overlay.style.opacity = '0';
+                    setTimeout(() => {
+                        overlay.style.display = 'none';
+                        gameActive = true;
+                        statusText.innerText = "Solving...";
+                        startTimer();
+                    }, 500);
+                }, 800);
+            }, 1000);
+        };
+
+        function addDragListeners(p) {
+            let ox, oy;
+            const move = (e) => {
+                if (!gameActive) return;
+                e.preventDefault();
+                const cx = e.clientX || (e.touches ? e.touches[0].clientX : 0);
+                const cy = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+                const rect = container.getBoundingClientRect();
+                p.el.style.left = `${cx - rect.left - ox}px`;
+                p.el.style.top = `${cy - rect.top - oy}px`;
+            };
+            const up = () => {
+                document.removeEventListener('mousemove', move);
+                document.removeEventListener('mouseup', up);
+                document.removeEventListener('touchmove', move);
+                document.removeEventListener('touchend', up);
+                checkSnap(p);
+            };
+            const down = (e) => {
+                if(p.isSnapped || !gameActive) return;
+                p.el.style.zIndex = 100;
+                const rect = p.el.getBoundingClientRect();
+                const cx = e.clientX || (e.touches ? e.touches[0].clientX : 0);
+                const cy = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+                ox = cx - rect.left; oy = cy - rect.top;
+                document.addEventListener('mousemove', move);
+                document.addEventListener('mouseup', up);
+                document.addEventListener('touchmove', move, {passive: false});
+                document.addEventListener('touchend', up);
+            };
+            p.el.onmousedown = down;
+            p.el.ontouchstart = down;
+        }
+
+        function checkSnap(p) {
+            const curX = parseFloat(p.el.style.left);
+            const curY = parseFloat(p.el.style.top);
+            if (Math.abs(curX - p.targetX) < SNAP_THRESHOLD && Math.abs(curY - p.targetY) < SNAP_THRESHOLD) {
+                p.el.style.left = p.targetX + 'px';
+                p.el.style.top = p.targetY + 'px';
+                p.el.classList.add('snapped');
+                p.isSnapped = true;
+                p.el.style.zIndex = 1;
+                if (pieces.every(p => p.isSnapped)) {
+                    gameActive = false;
+                    clearInterval(timerInterval);
+                    statusText.innerText = "Masterpiece!";
+                    statusText.style.color = "#d4af37";
+                    document.getElementById('btn-again').style.display = 'inline-block';
+                }
+            } else {
+                p.el.style.zIndex = 10;
+            }
+        }
+
+        function startTimer() {
+            let start = Date.now();
+            timerInterval = setInterval(() => {
+                timerText.innerText = ((Date.now() - start)/1000).toFixed(1) + 's';
+            }, 100);
+        }
+
+        function goBack() {
+            clearInterval(timerInterval);
+            gameScreen.style.display = 'none';
+            setupScreen.style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
